@@ -209,9 +209,11 @@ function computeMargins(dataJson, height) {
     const longestXLabel = Math.max(0, ...xLabels.map(label => measureTextWidth(label, LABEL_FONT)));
 
     const bottomCap = Math.max(36, Math.min(180, height - top - 120));
-    const bottom = Math.min(Math.max(44, longestXLabel * Math.SQRT1_2 + 34), bottomCap);
+    // 46px covers the tick marks and year labels (which end ~21px below the
+    // axis) plus clearance before the rotated event labels begin.
+    const bottom = Math.min(Math.max(56, longestXLabel * Math.SQRT1_2 + 46), bottomCap);
     // Longest event label that still fits in the bottom margin when rotated.
-    const maxLabelWidth = Math.max(40, (bottom - 34) / Math.SQRT1_2);
+    const maxLabelWidth = Math.max(40, (bottom - 46) / Math.SQRT1_2);
 
     return { top, right, bottom, left, maxLabelWidth };
 }
@@ -379,17 +381,22 @@ function render(canvas, dataJson) {
     // end-anchored label occupies a diagonal band of width ≈ text width;
     // two labels collide when their anchors sit within one line height
     // perpendicular distance and their extents along the band overlap.
-    // Labels that fit no row are omitted — tapping the marker still shows
-    // their details.
+    // Labels that fit no row (including those past the row cap) are omitted
+    // — tapping the marker still shows their details.
     const ROW_STEP = 16;
     const LINE_CLEARANCE = 11;
-    const labelBaseY = 14 + innerHeight;
+    // Start below the year tick labels (glyphs end ~21px below the axis) so
+    // the rotated labels don't sweep through them.
+    const labelBaseY = 26 + innerHeight;
     const maxProjected = eventLabels.reduce((m, l) => Math.max(m, l.width * Math.SQRT1_2), 0);
     // Rows may use the slack between the bottom margin and the SVG edge.
     const maxRow = Math.max(0, Math.floor((height - 6 - labelBaseY - maxProjected) / ROW_STEP));
+    // Cap the cascade so dense datasets on small screens don't fill the
+    // bottom with a deep wall of text.
+    const MAX_LABEL_ROWS = 4;
     const placedLabels = [];
     for (const label of eventLabels.toSorted((a, b) => a.x - b.x)) {
-        for (let row = 0; row <= maxRow; row++) {
+        for (let row = 0; row <= maxRow && row < MAX_LABEL_ROWS; row++) {
             const y = labelBaseY + row * ROW_STEP;
             const collides = placedLabels.some(function(p) {
                 const dx = label.x - p.x;

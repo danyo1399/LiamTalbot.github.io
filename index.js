@@ -30,21 +30,25 @@ function debounce(func, wait, immediate) {
 };
 
 // Runs each time the DOM window resize event fires.
-// Resets the canvas dimensions to match window,
-// then draws the new borders accordingly.
-function resizeCanvasAndRender() {    const canvas = document.getElementById('dynamic-timeline');
-    if (!canvas) throw new Error('Canvas not found.');
-    
+// Sizes the SVG to the chart area and re-renders the timeline.
+function resizeCanvasAndRender() {
+    const canvas = document.getElementById('dynamic-timeline');
+    const chartArea = document.getElementById('chart-area');
+    const emptyState = document.getElementById('empty-state');
+    if (!canvas || !chartArea) throw new Error('Chart area not found.');
+
     // Get the timeline selection safely through Alpine store instead of direct view model access
     const timelineState = Alpine.store('timelineSelect');
-    if (!timelineState || !timelineState.selection) { 
+    if (!timelineState || !timelineState.selection) {
         canvas.style.display = 'none';
+        if (emptyState) emptyState.style.display = 'flex';
         return;
     }
-    
+
     canvas.style.display = 'block';
-    canvas.setAttribute('width', window.innerWidth);
-    canvas.setAttribute('height', window.innerHeight - 50);
+    if (emptyState) emptyState.style.display = 'none';
+    canvas.setAttribute('width', chartArea.clientWidth);
+    canvas.setAttribute('height', chartArea.clientHeight);
     render(canvas, timelineState.selection);
 }
 
@@ -124,7 +128,7 @@ function render(canvas, dataJson) {
     const width = +canvas.getAttribute('width');
     const height = +canvas.getAttribute('height');
     // Bottom margin must fit the longest rotated event label (measured worst-case ~170px).
-    const margin = { top: 20, right: 20, bottom: 180, left: 150 };
+    const margin = { top: 20, right: 20, bottom: 180, left: 120 };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 

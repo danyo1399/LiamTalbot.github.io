@@ -22,7 +22,9 @@
     <link rel="stylesheet" href="index.css">
 </head>
 <body onload="initialize()">
-    <div class="toolbar">
+    <header class="app-header">
+        <h1 class="app-title">Dynamic Timeline</h1>
+        <div class="toolbar">
         <div
             x-data="vm_timelineSelect"
             x-on:keydown.escape.prevent.stop="close($refs.button)"
@@ -104,9 +106,18 @@
                 <span>New</span>
             </button>
         </div>
+        </div>
+    </header>
 
-    <svg id="dynamic-timeline" style='position:absolute; left:0px; top:50px; z-index:1;' width="800" height="400"></svg> 
-    <div id="timeline"></div>
+    <main class="app-main">
+        <div id="chart-area">
+            <svg id="dynamic-timeline"></svg>
+            <div id="empty-state" class="empty-state">
+                <p class="empty-state-title">No timeline selected</p>
+                <p>Choose a timeline from the dropdown, or create a new one.</p>
+            </div>
+        </div>
+    </main>
 
     <!-- Timeline Form Panel Container -->
     <div x-data="vm_timelineForm">

@@ -1,13 +1,55 @@
 const uniqueHexColors = ['#FF0099', '#00CC00', '#E6E600', '#6600CC', '#0099FF', '#993399', '#006633', '#CC9900', '#669933', '#FF99CC', '#330099', '#FF6600', '#9900CC', '#666633', '#CCCCFF'];
 
+// Minimum SVG width in pixels. On screens narrower than this the timeline
+// stays at this width and the chart area pans horizontally instead of
+// squeezing the chart into an unreadable strip.
+const MIN_CHART_WIDTH = 640;
+
 function initialize() {
     // Wait for Alpine to be ready before initializing
     document.addEventListener('alpine:init', () => {
-        // Register an event listener to call the function each time the window is resized.
-        window.addEventListener('resize', debounce(resizeCanvasAndRender, 250), false);
+        const chartArea = document.getElementById('chart-area');
+
+        // Re-render whenever the chart area changes size. ResizeObserver also
+        // catches device rotation and mobile browser chrome showing/hiding;
+        // window resize is the fallback for older browsers.
+        if (typeof ResizeObserver !== 'undefined' && chartArea) {
+            new ResizeObserver(debounce(resizeCanvasAndRender, 150)).observe(chartArea);
+        } else {
+            window.addEventListener('resize', debounce(resizeCanvasAndRender, 250), false);
+        }
+
+        // Tapping/clicking a span bar or event marker shows its details
+        // (native tooltips don't work on touch devices).
+        const canvas = document.getElementById('dynamic-timeline');
+        canvas.addEventListener('click', onChartClick);
+        const detailClose = document.getElementById('span-detail-close');
+        if (detailClose) detailClose.addEventListener('click', () => showSpanDetail(null));
+
         // Draw canvas border for the first time.
         resizeCanvasAndRender();
     });
+}
+
+// Shows or hides the span details caption. Pass null to hide it.
+function showSpanDetail(detail) {
+    const box = document.getElementById('span-detail');
+    if (!box) return;
+    if (!detail) {
+        box.hidden = true;
+        return;
+    }
+    box.querySelector('.span-detail-swatch').style.backgroundColor = detail.colour;
+    box.querySelector('.span-detail-name').textContent = detail.name;
+    box.querySelector('.span-detail-meta').textContent = detail.meta;
+    box.hidden = false;
+}
+
+// Delegated click handler for the timeline SVG: shows details for the
+// tapped bar/marker, or hides the caption when tapping empty space.
+function onChartClick(event) {
+    const target = event.target.closest('[data-detail]');
+    showSpanDetail(target ? JSON.parse(target.getAttribute('data-detail')) : null);
 }
 
 // Returns a function, that, as long as it continues to be invoked, will not
@@ -42,14 +84,19 @@ function resizeCanvasAndRender() {
     if (!timelineState || !timelineState.selection) {
         canvas.style.display = 'none';
         if (emptyState) emptyState.style.display = 'flex';
+        showSpanDetail(null);
         return;
     }
 
     canvas.style.display = 'block';
     if (emptyState) emptyState.style.display = 'none';
-    canvas.setAttribute('width', chartArea.clientWidth);
+    // Keep the chart at least MIN_CHART_WIDTH wide; the chart area pans
+    // horizontally when the screen is narrower.
+    canvas.setAttribute('width', Math.max(chartArea.clientWidth, MIN_CHART_WIDTH));
     canvas.setAttribute('height', chartArea.clientHeight);
     render(canvas, timelineState.selection);
+    // Previously rendered bars/markers no longer exist; drop the caption.
+    showSpanDetail(null);
 }
 
 // Minimal SVG helper: creates an element with attributes and children text.
@@ -121,14 +168,63 @@ function contrastColor(hex) {
     return luminance > 0.6 ? '#1f2937' : '#ffffff';
 }
 
+const AXIS_FONT = '12px system-ui, sans-serif';
+const LABEL_FONT = '11px system-ui, sans-serif';
+
+// Measures text width using a scratch canvas context.
+function measureTextWidth(text, font) {
+    measureTextWidth.ctx = measureTextWidth.ctx || document.createElement('canvas').getContext('2d');
+    measureTextWidth.ctx.font = font;
+    return measureTextWidth.ctx.measureText(text).width;
+}
+
+// Shortens text with an ellipsis until it fits in maxWidth pixels.
+function truncateToWidth(text, maxWidth, font) {
+    if (measureTextWidth(text, font) <= maxWidth) return text;
+    let trimmed = String(text);
+    while (trimmed.length > 1 && measureTextWidth(trimmed + '…', font) > maxWidth) {
+        trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed + '…';
+}
+
+// Human-readable date range for a span, e.g. "1983-07-25 – present".
+function formatSpanDates(span) {
+    return `${span.start || '?'} – ${span.end || 'present'}`;
+}
+
+// Computes chart margins from the actual label content and available size.
+// Left fits the longest Y-axis label (capped; longer labels get an ellipsis).
+// Bottom fits the longest event label rotated by -45° (its vertical footprint
+// is width × sin 45°), capped so the plot always keeps a usable height.
+function computeMargins(dataJson, height) {
+    const top = 20;
+    const right = 20;
+
+    const yLabels = dataJson.yAxis.elements.map(d => d.text);
+    const longestYLabel = Math.max(0, ...yLabels.map(label => measureTextWidth(label, AXIS_FONT)));
+    const left = Math.max(48, Math.min(longestYLabel + 16, 240));
+
+    const xLabels = dataJson.xAxis.elements.map(d => d.text);
+    const longestXLabel = Math.max(0, ...xLabels.map(label => measureTextWidth(label, LABEL_FONT)));
+
+    const bottomCap = Math.max(36, Math.min(180, height - top - 120));
+    const bottom = Math.min(Math.max(44, longestXLabel * Math.SQRT1_2 + 34), bottomCap);
+    // Longest event label that still fits in the bottom margin when rotated.
+    const maxLabelWidth = Math.max(40, (bottom - 34) / Math.SQRT1_2);
+
+    return { top, right, bottom, left, maxLabelWidth };
+}
+
 function render(canvas, dataJson) {
     // Clear previous render
     while (canvas.firstChild) canvas.removeChild(canvas.firstChild);
 
     const width = +canvas.getAttribute('width');
     const height = +canvas.getAttribute('height');
-    // Bottom margin must fit the longest rotated event label (measured worst-case ~170px).
-    const margin = { top: 20, right: 20, bottom: 180, left: 120 };
+    // Margins adapt to the actual label lengths (and the available height)
+    // so small screens don't waste space or clip labels.
+    const margin = computeMargins(dataJson, height);
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
@@ -172,13 +268,18 @@ function render(canvas, dataJson) {
     // Render Y axis (element labels on the left)
     const yAxisGroup = svgEl('g');
     yAxisGroup.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: innerHeight, stroke: '#9ca3af' }));
-    for (const label of dataJson.yAxis.elements.map(d => d.text)) {
+    // When bands are thinner than a label (short screens, dense datasets),
+    // draw only every Nth label to avoid an illegible pile-up.
+    const labelStride = Math.max(1, Math.ceil(14 / yScale.bandwidth));
+    dataJson.yAxis.elements.forEach(function(item, i) {
+        if (i % labelStride !== 0) return;
+        const label = item.text;
         const y = yScale(label) + yScale.bandwidth / 2;
         const tickGroup = svgEl('g', { class: 'tick', transform: `translate(0, ${y})` });
         tickGroup.appendChild(svgEl('line', { x1: -6, x2: 0, stroke: '#9ca3af' }));
-        tickGroup.appendChild(svgEl('text', { class: 'span-label', x: -9, dy: '0.32em', 'text-anchor': 'end', 'font-size': 12, fill: '#374151' }, label));
+        tickGroup.appendChild(svgEl('text', { class: 'span-label', x: -9, dy: '0.32em', 'text-anchor': 'end', 'font-size': 12, fill: '#374151' }, truncateToWidth(label, margin.left - 16, AXIS_FONT)));
         yAxisGroup.appendChild(tickGroup);
-    }
+    });
     chart.appendChild(yAxisGroup);
 
     // Render period bars for Y axis elements. Each distinct priority within a
@@ -195,6 +296,11 @@ function render(canvas, dataJson) {
         const laneIndex = lanePriorities.indexOf(span.priority);
         const y = yScale(item.text) + laneIndex * laneHeight + (laneHeight - barHeight) / 2;
         const barWidth = Math.max(2, xScale(getScaleValue(span.end) || domain[1]) - x);
+        const detail = {
+            name: span.text || span.category,
+            meta: `${span.category} · ${formatSpanDates(span)}`,
+            colour: colour
+        };
         const bar = svgEl('rect', {
             class: 'period-bar',
             x: x,
@@ -203,9 +309,10 @@ function render(canvas, dataJson) {
             height: barHeight,
             rx: 3,
             fill: colour,
-            'fill-opacity': 0.9
+            'fill-opacity': 0.9,
+            'data-detail': JSON.stringify(detail)
         });
-        const title = svgEl('title', {}, `${span.text || span.category} (${span.start} – ${span.end || 'present'})`);
+        const title = svgEl('title', {}, `${detail.name} (${formatSpanDates(span)})`);
         bar.appendChild(title);
         periodsGroup.appendChild(bar);
 
@@ -233,7 +340,20 @@ function render(canvas, dataJson) {
       spans.forEach(function(span) {
         const colour = appearanceFor(categories, span);
         const x = xScale(getScaleValue(span.start) || domain[0]);
-        const eventGroup = svgEl('g', { class: 'event' });
+        const detail = {
+            name: span.text || item.text,
+            meta: `${span.category} · ${formatSpanDates(span)}`,
+            colour: colour
+        };
+        const eventGroup = svgEl('g', { class: 'event', 'data-detail': JSON.stringify(detail) });
+        // Wide invisible line so the thin dashed marker is easy to tap.
+        eventGroup.appendChild(svgEl('line', {
+            class: 'event-hit',
+            stroke: 'transparent',
+            'stroke-width': 12,
+            'pointer-events': 'stroke',
+            x1: x, y1: 0, x2: x, y2: innerHeight
+        }));
         eventGroup.appendChild(svgEl('line', {
             class: 'event-bar',
             stroke: colour,
@@ -252,7 +372,7 @@ function render(canvas, dataJson) {
             fill: '#374151',
             'text-anchor': 'end',
             transform: `rotate(-45 ${labelX} ${labelY})`
-        }, item.text));
+        }, truncateToWidth(item.text, margin.maxLabelWidth, LABEL_FONT)));
         eventsGroup.appendChild(eventGroup);
       });
     });
@@ -315,3 +435,9 @@ function calculatePercentageThroughYear(theDate) {
 
   return totalDaysPassed / daysInYear;
 }
+
+// This script loads synchronously in <head>, before the deferred Alpine.js
+// bundle, so registering the alpine:init listener here guarantees it runs
+// before Alpine dispatches that event. (Registering it from window.onload
+// instead would be too late: alpine:init fires on DOMContentLoaded.)
+initialize();

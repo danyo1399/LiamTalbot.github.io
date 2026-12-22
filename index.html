@@ -3,6 +3,8 @@
 <head>
     <meta charset="utf-8" />
     <title>Dynamic Timeline</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:,">
 
     <script>const dataSets = [];</script>
     <script src="./Data/metallica.js"></script>
@@ -21,7 +23,7 @@
 
     <link rel="stylesheet" href="index.css">
 </head>
-<body onload="initialize()">
+<body>
     <header class="app-header">
         <h1 class="app-title">Dynamic Timeline</h1>
         <div class="toolbar">
@@ -36,12 +38,12 @@
             <button
                 x-ref="button"
                 x-on:click="toggle()"
-                x-text="buttonText"
                 :aria-expanded="open"
                 :aria-controls="$id('dropdown-button')"
                 type="button"
                 class="btn dropdown-btn"
             >
+                <span x-text="buttonText" class="dropdown-btn-label"></span>
                 <!-- Heroicon: chevron-down -->
                 <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-muted" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -118,6 +120,21 @@
             </div>
         </div>
     </main>
+
+    <!-- Span details caption: tap/click a bar or event marker to inspect it
+         (native tooltips don't work on touch devices). -->
+    <div id="span-detail" class="span-detail" role="status" aria-live="polite" hidden>
+        <span class="span-detail-swatch" aria-hidden="true"></span>
+        <div class="span-detail-text">
+            <span class="span-detail-name"></span>
+            <span class="span-detail-meta"></span>
+        </div>
+        <button type="button" id="span-detail-close" class="icon-btn" aria-label="Close details">
+            <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
 
     <!-- Timeline Form Panel Container -->
     <div x-data="vm_timelineForm">

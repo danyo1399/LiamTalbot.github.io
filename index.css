@@ -15,14 +15,18 @@ html, body {
 body {
     display: flex;
     flex-direction: column;
+    /* dvh tracks the visible viewport as mobile browser chrome shows and
+       hides; browsers without support keep the 100% height above. */
+    height: 100dvh;
 }
 
 .app-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.75rem 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: calc(0.75rem + env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) 0.75rem max(1.5rem, env(safe-area-inset-left));
     background: #ffffff;
     border-bottom: 1px solid #e5e7eb;
     flex-shrink: 0;
@@ -39,7 +43,7 @@ body {
 .app-main {
     flex: 1 1 0%;
     min-height: 0;
-    padding: 1.25rem 1.5rem 1.5rem;
+    padding: 1.25rem max(1.5rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
     display: flex;
 }
 
@@ -50,7 +54,21 @@ body {
     background: #ffffff;
     border: 1px solid #e5e7eb;
     border-radius: var(--radius);
-    overflow: hidden;
+    /* The timeline SVG keeps a minimum readable width and pans
+       horizontally inside the chart area on narrow screens. */
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+#chart-area::-webkit-scrollbar {
+    height: 6px;
+}
+
+#chart-area::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 3px;
 }
 
 #dynamic-timeline {
@@ -81,6 +99,66 @@ body {
     font-size: 0.875rem;
 }
 
+/* ===== Span details caption ===== */
+
+#dynamic-timeline .period-bar,
+#dynamic-timeline .event-hit {
+    cursor: pointer;
+}
+
+.span-detail {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: max-content;
+    max-width: min(92vw, 26rem);
+    padding: 0.75rem 1rem;
+    background: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+}
+
+.span-detail[hidden] {
+    display: none;
+}
+
+.span-detail-swatch {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.span-detail-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.span-detail-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-gray-800);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.span-detail-meta {
+    font-size: 0.75rem;
+    color: var(--color-gray-500);
+}
+
+.span-detail-close {
+    margin-left: auto;
+}
+
 :root {
     --slide-panel-width: 48rem;
     --animation-duration: 0.4s;
@@ -107,6 +185,8 @@ body {
 .toolbar {
     display: flex;
     align-items: flex-start;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
 }
 
 .dropdown-wrap {
@@ -115,7 +195,7 @@ body {
 
 .toolbar-actions {
     position: relative;
-    margin-left: 1.25rem;
+    margin-left: 0.75rem;
 }
 
 .btn {
@@ -143,11 +223,18 @@ body {
     max-width: 400px;
 }
 
+.dropdown-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .dropdown-panel {
     position: absolute;
     left: 0;
     margin-top: 0.5rem;
-    width: 10rem;
+    min-width: 10rem;
+    max-width: min(20rem, calc(100vw - 2rem));
     background: #ffffff;
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
@@ -161,6 +248,9 @@ body {
     gap: 0.5rem;
     width: 100%;
     box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 0.625rem 1rem;
     text-align: left;
     font-size: 0.875rem;
@@ -268,6 +358,8 @@ body {
     right: 0;
     width: min(var(--slide-panel-width), 100vw);
     height: 100vh;
+    height: 100dvh;
+    padding-right: env(safe-area-inset-right);
     background: white;
     box-shadow: -4px 0 25px rgba(0, 0, 0, 0.1);
     z-index: 1000;
@@ -599,14 +691,72 @@ input[type="checkbox"] {
 /* ===== Responsive adjustments ===== */
 
 @media (max-width: 768px) {
-    .slide-panel {
-        padding: 1rem;
+    .app-main {
+        padding: 1rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     }
 
+    .panel-header,
+    .panel-footer,
+    .form-body {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    /* Single-column form grids */
     .grid-2,
     .grid-3 {
         grid-template-columns: 1fr;
         gap: 0.75rem;
+    }
+
+    .grid-3 {
+        width: 100%;
+    }
+
+    /* Inputs at 16px stop iOS Safari from zooming in on focus */
+    .field-input {
+        font-size: 1rem;
+    }
+
+    /* Grow icon buttons towards a ~44px touch target without
+       shifting the surrounding layout */
+    .icon-btn {
+        padding: 0.5rem;
+        margin: -0.5rem;
+    }
+
+    .btn {
+        padding: 0.625rem 0.875rem;
+    }
+
+    .dropdown-btn {
+        min-width: 9rem;
+    }
+
+    .nested,
+    .advanced {
+        margin-left: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
+    .input-wide {
+        width: 100%;
+    }
+
+    /* Panel footer buttons stretch for easier tapping */
+    .panel-footer .btn-primary,
+    .panel-footer .btn-secondary {
+        flex: 1 1 0%;
+        justify-content: center;
+    }
+
+    /* The details caption spans the width instead of floating centred */
+    .span-detail {
+        left: max(0.75rem, env(safe-area-inset-left));
+        right: max(0.75rem, env(safe-area-inset-right));
+        transform: none;
+        width: auto;
+        max-width: none;
     }
 }
 

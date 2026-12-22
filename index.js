@@ -97,13 +97,34 @@ function niceTicks(domain, targetCount) {
     return ticks;
 }
 
+// Looks up the colour for a span from the dataset's categories.
+// Falls back to the category's first appearance (or a neutral grey) instead
+// of throwing when a category/priority combination has no appearance defined.
+function appearanceFor(categories, span) {
+    const category = categories.find(c => c.category === span.category);
+    if (!category) return '#9ca3af';
+    const appearance = category.appearances.find(a => a.priority === span.priority)
+        || category.appearances[0];
+    return appearance ? appearance.colour : '#9ca3af';
+}
+
+// Picks black or white text for best contrast against a background hex colour.
+function contrastColor(hex) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.6 ? '#1f2937' : '#ffffff';
+}
+
 function render(canvas, dataJson) {
     // Clear previous render
     while (canvas.firstChild) canvas.removeChild(canvas.firstChild);
 
     const width = +canvas.getAttribute('width');
     const height = +canvas.getAttribute('height');
-    const margin = { top: 20, right: 20, bottom: 100, left: 150 };
+    // Bottom margin must fit the longest rotated event label (measured worst-case ~170px).
+    const margin = { top: 20, right: 20, bottom: 180, left: 150 };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
@@ -118,47 +139,85 @@ function render(canvas, dataJson) {
     const chart = svgEl('g', { transform: `translate(${margin.left}, ${margin.top})` });
     canvas.appendChild(chart);
 
+    // Tick positions: roughly one tick per 90px of chart width
+    const ticks = niceTicks(domain, Math.max(4, Math.floor(innerWidth / 90)));
+
+    // Vertical gridlines behind everything else
+    const gridGroup = svgEl('g', { class: 'grid' });
+    for (const tick of ticks) {
+        gridGroup.appendChild(svgEl('line', {
+            x1: xScale(tick), y1: 0,
+            x2: xScale(tick), y2: innerHeight,
+            stroke: '#eef0f3'
+        }));
+    }
+    chart.appendChild(gridGroup);
+
     // Render X axis (year labels along the bottom)
     const xAxisGroup = svgEl('g', { transform: `translate(0, ${innerHeight})` });
-    xAxisGroup.appendChild(svgEl('line', { x1: 0, y1: 0, x2: innerWidth, y2: 0, stroke: '#333' }));
-    for (const tick of niceTicks(domain, Math.round(domain[1] - domain[0]))) {
+    xAxisGroup.appendChild(svgEl('line', { x1: 0, y1: 0, x2: innerWidth, y2: 0, stroke: '#9ca3af' }));
+    for (const tick of ticks) {
         const x = xScale(tick);
         const tickGroup = svgEl('g', { class: 'tick', transform: `translate(${x}, 0)` });
-        tickGroup.appendChild(svgEl('line', { y2: 6, stroke: '#333' }));
-        tickGroup.appendChild(svgEl('text', { class: 'axis-label', y: 9, dy: '0.71em', 'text-anchor': 'middle', 'font-size': 12 }, String(tick)));
+        tickGroup.appendChild(svgEl('line', { y2: 6, stroke: '#9ca3af' }));
+        tickGroup.appendChild(svgEl('text', { class: 'axis-label', y: 9, dy: '0.71em', 'text-anchor': 'middle', 'font-size': 12, fill: '#4b5563' }, String(tick)));
         xAxisGroup.appendChild(tickGroup);
     }
     chart.appendChild(xAxisGroup);
 
     // Render Y axis (element labels on the left)
     const yAxisGroup = svgEl('g');
-    yAxisGroup.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: innerHeight, stroke: '#333' }));
+    yAxisGroup.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: innerHeight, stroke: '#9ca3af' }));
     for (const label of dataJson.yAxis.elements.map(d => d.text)) {
         const y = yScale(label) + yScale.bandwidth / 2;
         const tickGroup = svgEl('g', { class: 'tick', transform: `translate(0, ${y})` });
-        tickGroup.appendChild(svgEl('line', { x1: -6, x2: 0, stroke: '#333' }));
-        tickGroup.appendChild(svgEl('text', { class: 'span-label', x: -9, dy: '0.32em', 'text-anchor': 'end', 'font-size': 12 }, label));
+        tickGroup.appendChild(svgEl('line', { x1: -6, x2: 0, stroke: '#9ca3af' }));
+        tickGroup.appendChild(svgEl('text', { class: 'span-label', x: -9, dy: '0.32em', 'text-anchor': 'end', 'font-size': 12, fill: '#374151' }, label));
         yAxisGroup.appendChild(tickGroup);
     }
     chart.appendChild(yAxisGroup);
 
-    // Render period bars for Y axis elements
+    // Render period bars for Y axis elements. Each distinct priority within a
+    // band gets its own lane so overlapping spans stay readable.
     const periodsGroup = svgEl('g', { class: 'periods' });
     dataJson.yAxis.elements.forEach(function(item) {
       const spans = item.spans.toSorted(function(a, b){ return a.priority - b.priority; });
+      const lanePriorities = [...new Set(spans.map(s => s.priority))];
+      const laneHeight = yScale.bandwidth / Math.max(1, lanePriorities.length);
+      const barHeight = Math.max(6, Math.min(laneHeight - 4, 24));
       spans.forEach(function(span) {
-        const appearance = categories.find(a => a.category === span.category).appearances.find(a => a.priority === span.priority);
-        const x = Math.max(xScale(getScaleValue(span.start) || domain[0]), 1);
+        const colour = appearanceFor(categories, span);
+        const x = xScale(getScaleValue(span.start) || domain[0]);
+        const laneIndex = lanePriorities.indexOf(span.priority);
+        const y = yScale(item.text) + laneIndex * laneHeight + (laneHeight - barHeight) / 2;
+        const barWidth = Math.max(2, xScale(getScaleValue(span.end) || domain[1]) - x);
         const bar = svgEl('rect', {
             class: 'period-bar',
-            stroke: appearance.colour,
-            fill: appearance.colour,
             x: x,
-            y: yScale(item.text) + ((yScale.bandwidth / 100 * 5) * (span.priority || 0)),
-            width: xScale(getScaleValue(span.end) || domain[1]) - xScale(getScaleValue(span.start) || domain[0]),
-            height: yScale.bandwidth - ((yScale.bandwidth / 100 * 10) * (span.priority || 0))
+            y: y,
+            width: barWidth,
+            height: barHeight,
+            rx: 3,
+            fill: colour,
+            'fill-opacity': 0.9
         });
+        const title = svgEl('title', {}, `${span.text || span.category} (${span.start} – ${span.end || 'present'})`);
+        bar.appendChild(title);
         periodsGroup.appendChild(bar);
+
+        // Label inside the bar when there is room for it
+        const labelText = span.text || span.category;
+        if (labelText && barWidth > labelText.length * 7 + 12) {
+            periodsGroup.appendChild(svgEl('text', {
+                class: 'period-label',
+                x: x + 6,
+                y: y + barHeight / 2,
+                dy: '0.32em',
+                'font-size': 11,
+                fill: contrastColor(colour),
+                'pointer-events': 'none'
+            }, labelText));
+        }
       });
     });
     chart.appendChild(periodsGroup);
@@ -168,17 +227,25 @@ function render(canvas, dataJson) {
     dataJson.xAxis.elements.forEach(function(item) {
       const spans = item.spans.toSorted(function(a, b){ return a.priority - b.priority; });
       spans.forEach(function(span) {
-        const appearance = categories.find(a => a.category === span.category).appearances.find(a => a.priority === span.priority);
+        const colour = appearanceFor(categories, span);
         const x = xScale(getScaleValue(span.start) || domain[0]);
         const eventGroup = svgEl('g', { class: 'event' });
-        eventGroup.appendChild(svgEl('line', { class: 'event-bar', stroke: appearance.colour, x1: x, y1: 0, x2: x, y2: 0 + innerHeight }));
+        eventGroup.appendChild(svgEl('line', {
+            class: 'event-bar',
+            stroke: colour,
+            'stroke-width': 1.5,
+            'stroke-dasharray': '4 3',
+            x1: x, y1: 0, x2: x, y2: innerHeight
+        }));
+        eventGroup.appendChild(svgEl('circle', { cx: x, cy: 0, r: 3, fill: colour }));
         const labelX = x;
-        const labelY = 9 + innerHeight;
+        const labelY = 14 + innerHeight;
         eventGroup.appendChild(svgEl('text', {
             class: 'event-text',
             x: labelX,
             y: labelY,
-            'font-size': 12,
+            'font-size': 11,
+            fill: '#374151',
             'text-anchor': 'end',
             transform: `rotate(-45 ${labelX} ${labelY})`
         }, item.text));
@@ -208,7 +275,7 @@ function getDomain(dataJson) {
       if (thisStart && thisStart > maxVal) maxVal = thisStart;
     });
   });
-  var padding = (maxVal - minVal) / 100 * 1;
+  var padding = (maxVal - minVal) / 100 * 3;
   return [ minVal - padding, maxVal + padding ];
 }
 

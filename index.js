@@ -335,6 +335,7 @@ function render(canvas, dataJson) {
 
     // Render event lines and labels for X axis elements
     const eventsGroup = svgEl('g', { class: 'events' });
+    const eventLabels = [];
     dataJson.xAxis.elements.forEach(function(item) {
       const spans = item.spans.toSorted(function(a, b){ return a.priority - b.priority; });
       spans.forEach(function(span) {
@@ -362,20 +363,59 @@ function render(canvas, dataJson) {
             x1: x, y1: 0, x2: x, y2: innerHeight
         }));
         eventGroup.appendChild(svgEl('circle', { cx: x, cy: 0, r: 3, fill: colour }));
-        const labelX = x;
-        const labelY = 14 + innerHeight;
-        eventGroup.appendChild(svgEl('text', {
-            class: 'event-text',
-            x: labelX,
-            y: labelY,
-            'font-size': 11,
-            fill: '#374151',
-            'text-anchor': 'end',
-            transform: `rotate(-45 ${labelX} ${labelY})`
-        }, truncateToWidth(item.text, margin.maxLabelWidth, LABEL_FONT)));
         eventsGroup.appendChild(eventGroup);
+
+        // Collect labels for a placement pass below, so overlapping labels
+        // can be staggered onto lower rows instead of piling up on one line.
+        const text = truncateToWidth(span.text || item.text, margin.maxLabelWidth, LABEL_FONT);
+        if (text) {
+            eventLabels.push({ x: x, text: text, detail: detail, width: measureTextWidth(text, LABEL_FONT) });
+        }
       });
     });
+
+    // Place event labels greedily: each label takes the topmost row whose
+    // diagonal band doesn't collide with an already-placed label. A -45°
+    // end-anchored label occupies a diagonal band of width ≈ text width;
+    // two labels collide when their anchors sit within one line height
+    // perpendicular distance and their extents along the band overlap.
+    // Labels that fit no row are omitted — tapping the marker still shows
+    // their details.
+    const ROW_STEP = 16;
+    const LINE_CLEARANCE = 11;
+    const labelBaseY = 14 + innerHeight;
+    const maxProjected = eventLabels.reduce((m, l) => Math.max(m, l.width * Math.SQRT1_2), 0);
+    // Rows may use the slack between the bottom margin and the SVG edge.
+    const maxRow = Math.max(0, Math.floor((height - 6 - labelBaseY - maxProjected) / ROW_STEP));
+    const placedLabels = [];
+    for (const label of eventLabels.toSorted((a, b) => a.x - b.x)) {
+        for (let row = 0; row <= maxRow; row++) {
+            const y = labelBaseY + row * ROW_STEP;
+            const collides = placedLabels.some(function(p) {
+                const dx = label.x - p.x;
+                const dy = y - p.y;
+                // Perpendicular distance between the two parallel diagonals.
+                if (Math.abs(dx + dy) * Math.SQRT1_2 >= LINE_CLEARANCE) return false;
+                // Overlap of their extents measured along the diagonals.
+                const along = (dy - dx) * Math.SQRT1_2;
+                return along < p.width * Math.SQRT2 && along + label.width > 0;
+            });
+            if (!collides) {
+                placedLabels.push({ x: label.x, y: y, width: label.width });
+                eventsGroup.appendChild(svgEl('text', {
+                    class: 'event-text',
+                    x: label.x,
+                    y: y,
+                    'font-size': 11,
+                    fill: '#374151',
+                    'text-anchor': 'end',
+                    'data-detail': JSON.stringify(label.detail),
+                    transform: `rotate(-45 ${label.x} ${y})`
+                }, label.text));
+                break;
+            }
+        }
+    }
     chart.appendChild(eventsGroup);
 }
 

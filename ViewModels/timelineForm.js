@@ -6,12 +6,17 @@ document.addEventListener('alpine:init', () => {
         reset() {
             this.isEditing = false;
         },
-        toggle() {
-            if (!this.isOpen) {
+        toggle(mode) {
+            if (this.isOpen) return;
+            if (mode === 'new') {
+                // Always open a blank form, regardless of the current selection
+                this.isEditing = false;
+                window.dispatchEvent(new CustomEvent('resetTimelineForm'));
+            } else {
                 // Check if there's a selected timeline to edit
                 const selectedTimeline = Alpine.store('timelineSelect').selection;
                 this.isEditing = selectedTimeline !== null;
-                
+
                 if (this.isEditing) {
                     // Broadcast event to populate form
                     window.dispatchEvent(new CustomEvent('populateTimelineForm', {
@@ -22,7 +27,7 @@ document.addEventListener('alpine:init', () => {
                     window.dispatchEvent(new CustomEvent('resetTimelineForm'));
                 }
             }
-            this.isOpen = !this.isOpen;
+            this.isOpen = true;
         }
     };
     Alpine.store('timelineForm', window.formStore);

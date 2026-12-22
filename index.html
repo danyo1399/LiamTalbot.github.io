@@ -79,7 +79,7 @@
             <!-- Edit Button -->
             <button
                 type="button"
-                @click="$store.timelineForm.toggle()"
+                @click="$store.timelineForm.toggle('edit')"
                 :disabled="!isEnabled"
                 class="btn"
             >
@@ -94,7 +94,7 @@
             <!-- New Button -->
             <button
                 type="button"
-                @click="$store.timelineForm.toggle()"
+                @click="$store.timelineForm.toggle('new')"
                 class="btn"
             >
                 <!-- Heroicon: plus -->
@@ -134,7 +134,7 @@
         >
             <!-- Fixed Header -->
             <div class="panel-header">
-                <h2>New Timeline</h2>
+                <h2 x-text="$store.timelineForm.isEditing ? 'Edit Timeline' : 'New Timeline'"></h2>
                 <button 
                     @click="$store.timelineForm.isOpen = false"
                     class="icon-btn"

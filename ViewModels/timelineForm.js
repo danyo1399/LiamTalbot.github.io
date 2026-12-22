@@ -121,7 +121,7 @@ document.addEventListener('alpine:init', () => {
         // Handle form submission
         onSubmit() {
             // Validate the form data
-            const validationResult = validateTimeline(this.formData);
+            const validationResult = validateTimelineData(this.formData);
             if (!validationResult.valid) {
                 console.error('Validation errors:', validationResult.errors);
                 return;
@@ -150,7 +150,6 @@ document.addEventListener('alpine:init', () => {
             const target = axis === 'x' ? this.formData.xAxis : this.formData.yAxis;
             target.elements.push({
                 text: '',
-                year: null,
                 spans: []
             });
         },
@@ -167,9 +166,9 @@ document.addEventListener('alpine:init', () => {
             if (elementIndex >= 0 && elementIndex < target.elements.length) {
                 target.elements[elementIndex].spans.push({
                     text: '',
-                    startYear: null,
-                    endYear: null,
-                    categories: [],
+                    category: '',
+                    start: '',
+                    end: '',
                     priority: 1
                 });
             }

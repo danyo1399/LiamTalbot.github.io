@@ -119,7 +119,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         // Handle form submission
-        onSubmit() {
+        async onSubmit() {
             // Validate the form data
             const validationResult = validateTimelineData(this.formData);
             if (!validationResult.valid) {
@@ -127,16 +127,25 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            // If we're editing, update the existing timeline
-            if (this.store.isEditing) {
-                const currentSelection = Alpine.store('timelineSelect').selection;
-                if (currentSelection) {
-                    Object.assign(currentSelection, this.formData);
+            try {
+                // If we're editing, update the existing timeline through the data source
+                if (this.store.isEditing) {
+                    const currentSelection = Alpine.store('timelineSelect').selection;
+                    if (currentSelection) {
+                        const stored = await timelineDataSource.update(currentSelection.text, this.formData);
+                        Alpine.store('timelineSelect').selection = stored;
+                    }
+                } else {
+                    // Create the new timeline through the data source
+                    await timelineDataSource.create(this.formData);
                 }
-            } else {
-                // Add new timeline to dataSets
-                dataSets.push(this.formData);
+            } catch (error) {
+                console.error('Failed to save timeline:', error);
+                return;
             }
+
+            // Refresh the dropdown options from the data source
+            await Alpine.store('timelineSelect').loadOptions();
 
             // Close the form and reset
             this.store.isOpen = false;

@@ -20,6 +20,7 @@ A hobby project experimenting with rendering a versatile dynamic timeline using 
 - `index.css` — top-level, non-component styling.
 - `index.js` — main entry point and main application logic (canvas resizing, SVG timeline rendering, scales and axes).
 - `ViewModels/` — Alpine.js view models, one per file (`timelineSelect.js`, `timelineForm.js`).
+- `Services/` — data access layer. `timelineDataSource.js` defines the timeline data source seam: all reads/writes go through the `timelineDataSource` object (async `list`/`get`/`create`/`update`). The current implementation is backed by the in-memory `dataSets` loaded from `Data/`. To swap in a backend API, implement the same interface and change the assignment at the bottom of the file.
 - `Data/` — JS files that push objects onto the global `dataSets` array; these simulate data coming from a server.
 - `validators.js` — hand-written schema validation for timeline data, including the `flexible-date` format (`YYYY` or `YYYY-MM-DD`). Exposes `validateTimelineData(data)` returning `{ valid, errors }`.
 

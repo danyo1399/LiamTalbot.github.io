@@ -1,15 +1,25 @@
 document.addEventListener('alpine:init', () => {
     Alpine.store('timelineSelect', {
-        selection: null
+        options: [],
+        selection: null,
+        async loadOptions() {
+            this.options = await timelineDataSource.list();
+        }
     });
 });
 
 const vm_timelineSelect = {
     open: false,
-    options: dataSets,
-    optionSelected: undefined,
 
-    buttonText: function() { return this.optionSelected ? this.optionSelected.text : 'Select...'; },
+    init() {
+        // Load the timeline list through the data source seam.
+        Alpine.store('timelineSelect').loadOptions();
+    },
+
+    buttonText: function() {
+        const selection = Alpine.store('timelineSelect').selection;
+        return selection ? selection.text : 'Select...';
+    },
 
     toggle() {
         if (this.open) return this.close();
@@ -20,17 +30,10 @@ const vm_timelineSelect = {
         if (!this.open) return;
         this.open = false;
         focusAfter && focusAfter.focus();
-    },    choose(opt) {
-        // Explicitly set to null when clearing
-        this.optionSelected = opt || null;
-        // Update the global store, ensuring null when clearing
+    },
+    choose(opt) {
+        // Update the global store (null when clearing)
         Alpine.store('timelineSelect').selection = opt || null;
-        
-        if(!this.optionSelected) {
-            resizeCanvasAndRender();
-            this.close(this.$refs.button);
-            return;
-        }
         resizeCanvasAndRender();
         this.close(this.$refs.button);
     }

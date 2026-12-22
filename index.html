@@ -9,6 +9,7 @@
     <script src="./Data/borknagar.js"></script>
     <script src="./Data/artPeriods.js"></script>
     <script src="./validators.js"></script>
+    <script src="./Services/timelineDataSource.js"></script>
 
     <!-- Load Alpine.js and view models after data is ready -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -55,7 +56,7 @@
                 style="display: none;"
                 class="dropdown-panel"
             >
-                <template x-for="option in dataSets" :key="option.text">
+                <template x-for="option in $store.timelineSelect.options" :key="option.text">
                     <a 
                         href="#"
                         class="dropdown-option"

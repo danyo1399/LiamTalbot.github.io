@@ -37,7 +37,7 @@ function resizeCanvasAndRender() {    const canvas = document.getElementById('dy
     
     // Get the timeline selection safely through Alpine store instead of direct view model access
     const timelineState = Alpine.store('timelineSelect');
-    if (!timelineState || !vm_timelineSelect || !vm_timelineSelect.optionSelected) { 
+    if (!timelineState || !timelineState.selection) { 
         canvas.style.display = 'none';
         return;
     }
@@ -45,7 +45,7 @@ function resizeCanvasAndRender() {    const canvas = document.getElementById('dy
     canvas.style.display = 'block';
     canvas.setAttribute('width', window.innerWidth);
     canvas.setAttribute('height', window.innerHeight - 50);
-    render(canvas, vm_timelineSelect.optionSelected);
+    render(canvas, timelineState.selection);
 }
 
 // Minimal SVG helper: creates an element with attributes and children text.

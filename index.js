@@ -5,10 +5,6 @@ const uniqueHexColors = ['#FF0099', '#00CC00', '#E6E600', '#6600CC', '#0099FF', 
 // squeezing the chart into an unreadable strip.
 const MIN_CHART_WIDTH = 640;
 
-// Chart-area widths below this switch from the horizontal SVG chart to the
-// vertical timeline list (matches the max-width in index.css).
-const VERTICAL_BREAKPOINT = 768;
-
 function initialize() {
     // Wait for Alpine to be ready before initializing
     document.addEventListener('alpine:init', () => {
@@ -23,11 +19,10 @@ function initialize() {
             window.addEventListener('resize', debounce(resizeCanvasAndRender, 250), false);
         }
 
-        // Tapping/clicking a span bar, event marker, or vertical-timeline
-        // item shows its details (native tooltips don't work on touch
-        // devices). Delegated on the chart area so it covers both render
-        // modes.
-        chartArea.addEventListener('click', onChartClick);
+        // Tapping/clicking a span bar or event marker shows its details
+        // (native tooltips don't work on touch devices).
+        const canvas = document.getElementById('dynamic-timeline');
+        canvas.addEventListener('click', onChartClick);
         const detailClose = document.getElementById('span-detail-close');
         if (detailClose) detailClose.addEventListener('click', () => showSpanDetail(null));
 
@@ -82,41 +77,19 @@ function resizeCanvasAndRender() {
     const canvas = document.getElementById('dynamic-timeline');
     const chartArea = document.getElementById('chart-area');
     const emptyState = document.getElementById('empty-state');
-    const verticalList = document.getElementById('vertical-timeline');
     if (!canvas || !chartArea) throw new Error('Chart area not found.');
 
     // Get the timeline selection safely through Alpine store instead of direct view model access
     const timelineState = Alpine.store('timelineSelect');
     if (!timelineState || !timelineState.selection) {
         canvas.style.display = 'none';
-        if (verticalList) verticalList.hidden = true;
-        chartArea.classList.remove('vertical-mode');
         if (emptyState) emptyState.style.display = 'flex';
         showSpanDetail(null);
         return;
     }
 
-    if (emptyState) emptyState.style.display = 'none';
-
-    // Narrow screens get a vertical timeline (time flows top to bottom as a
-    // scrolling list with horizontal labels) instead of the horizontal chart,
-    // which needs panning and rotated labels there.
-    if (verticalList && chartArea.clientWidth < VERTICAL_BREAKPOINT) {
-        canvas.style.display = 'none';
-        verticalList.hidden = false;
-        chartArea.classList.add('vertical-mode');
-        renderVertical(verticalList, timelineState.selection);
-        // Previously rendered bars/markers no longer exist; drop the caption.
-        showSpanDetail(null);
-        return;
-    }
-
-    if (verticalList) {
-        verticalList.hidden = true;
-        verticalList.innerHTML = '';
-    }
-    chartArea.classList.remove('vertical-mode');
     canvas.style.display = 'block';
+    if (emptyState) emptyState.style.display = 'none';
     // Keep the chart at least MIN_CHART_WIDTH wide; the chart area pans
     // horizontally when the screen is narrower.
     canvas.setAttribute('width', Math.max(chartArea.clientWidth, MIN_CHART_WIDTH));
@@ -451,87 +424,6 @@ function render(canvas, dataJson) {
         }
     }
     chart.appendChild(eventsGroup);
-}
-
-// Creates an HTML element with an optional class and text content.
-function domEl(name, className, textContent) {
-    const el = document.createElement(name);
-    if (className) el.className = className;
-    if (textContent !== null && textContent !== undefined) el.textContent = textContent;
-    return el;
-}
-
-// Vertical (narrow-screen) rendering: time flows top to bottom as a scrolling
-// list. Releases (x-axis) and member lineup changes (y-axis span starts/ends)
-// merge into one chronological sequence on a single rail, grouped under
-// decade headers. Every label is horizontal, so there is nothing to rotate,
-// stagger, or pan — dense clusters simply take more vertical space.
-function renderVertical(list, dataJson) {
-    while (list.firstChild) list.removeChild(list.firstChild);
-
-    const categories = dataJson.categories;
-    const items = [];
-
-    // Releases: order 0 sorts them ahead of lineup changes on the same date.
-    dataJson.xAxis.elements.forEach(function(item) {
-        item.spans.forEach(function(span) {
-            const value = getScaleValue(span.start);
-            if (value === undefined) return; // undated entries can't sit on the rail
-            const name = span.text || item.text;
-            const colour = appearanceFor(categories, span);
-            items.push({
-                order: 0, value: value, kind: 'release', name: name,
-                meta: `${span.category} · ${span.start}`,
-                colour: colour,
-                detail: { name: name, meta: `${span.category} · ${formatSpanDates(span)}`, colour: colour }
-            });
-        });
-    });
-
-    // Lineup changes: a member joining (span start) or leaving (span end).
-    // An absent or unparseable end (e.g. "present") simply has no leaving row.
-    dataJson.yAxis.elements.forEach(function(item) {
-        item.spans.forEach(function(span) {
-            const colour = appearanceFor(categories, span);
-            const start = getScaleValue(span.start);
-            if (start !== undefined) {
-                items.push({
-                    order: 1, value: start, kind: 'change',
-                    name: `${item.text} joins`, meta: span.category, colour: colour,
-                    detail: { name: `${item.text} — ${span.category}`, meta: `from ${span.start}`, colour: colour }
-                });
-            }
-            const end = getScaleValue(span.end);
-            if (end !== undefined) {
-                items.push({
-                    order: 1, value: end, kind: 'change',
-                    name: `${item.text} leaves`, meta: span.category, colour: colour,
-                    detail: { name: `${item.text} — ${span.category}`, meta: `until ${span.end}`, colour: colour }
-                });
-            }
-        });
-    });
-
-    items.sort(function(a, b) { return a.value - b.value || a.order - b.order; });
-
-    let lastDecade = null;
-    for (const item of items) {
-        const decade = `${Math.floor(item.value / 10) * 10}s`;
-        if (decade !== lastDecade) {
-            list.appendChild(domEl('li', 'vt-decade', decade));
-            lastDecade = decade;
-        }
-        const li = domEl('li', `vt-item ${item.kind === 'release' ? 'vt-release' : 'vt-change'}`);
-        const dot = domEl('span', 'vt-dot');
-        dot.style.backgroundColor = item.colour;
-        li.appendChild(dot);
-        const body = domEl('div', 'vt-body');
-        body.appendChild(domEl('div', 'vt-name', item.name));
-        body.appendChild(domEl('div', 'vt-meta', item.meta));
-        li.appendChild(body);
-        if (item.detail) li.setAttribute('data-detail', JSON.stringify(item.detail));
-        list.appendChild(li);
-    }
 }
 
 function getDomain(dataJson) {

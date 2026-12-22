@@ -100,7 +100,7 @@ dataSets.push(JSON.parse(`{
                 "spans": [
                     {
                         "category": "Album",
-                        "start": "2006-30-10",
+                        "start": "2006-10-30",
                         "priority": 1
                     }
                 ]
@@ -192,7 +192,7 @@ dataSets.push(JSON.parse(`{
         "elements": [
             {
                 "text": "Garm",
-                "position": 0,
+                "position": 1,
                 "spans": [
                     {
                         "category": "Vocals",
@@ -204,7 +204,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "ICS Vortex",
-                "position": 1,
+                "position": 2,
                 "spans": [
                     {
                         "category": "Vocals",
@@ -232,7 +232,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Vintersong",
-                "position": 2,
+                "position": 3,
                 "spans": [
                     {
                         "category": "Vocals",
@@ -244,7 +244,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Øystein G. Brun",
-                "position": 3,
+                "position": 4,
                 "spans": [
                     {
                         "category": "Guitars",
@@ -255,7 +255,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Jens F. Ryland",
-                "position": 4,
+                "position": 5,
                 "spans": [
                     {
                         "category": "Guitars",
@@ -273,7 +273,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Jostein Thomassen",
-                "position": 5,
+                "position": 6,
                 "spans": [
                     {
                         "category": "Guitars",
@@ -284,7 +284,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Ivar Bjørnson",
-                "position": 6,
+                "position": 7,
                 "spans": [
                     {
                         "category": "Keyboards",
@@ -296,7 +296,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Lazare",
-                "position": 7,
+                "position": 8,
                 "spans": [
                     {
                         "category": "Vocals",
@@ -312,7 +312,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Infernus",
-                "position": 8,
+                "position": 9,
                 "spans": [
                     {
                         "category": "Bass",
@@ -324,7 +324,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Kai K. Lie",
-                "position": 9,
+                "position": 10,
                 "spans": [
                     {
                         "category": "Bass",
@@ -336,7 +336,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Tyr",
-                "position": 10,
+                "position": 11,
                 "spans": [
                     {
                         "category": "Bass",
@@ -354,7 +354,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Grim",
-                "position": 11,
+                "position": 12,
                 "spans": [
                     {
                         "category": "Drums",
@@ -366,7 +366,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Justin Greaves",
-                "position": 12,
+                "position": 13,
                 "spans": [
                     {
                         "category": "Drums",
@@ -378,7 +378,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Asgeir Mickelson",
-                "position": 13,
+                "position": 14,
                 "spans": [
                     {
                         "category": "Drums",
@@ -396,7 +396,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "David Kinkade",
-                "position": 14,
+                "position": 15,
                 "spans": [
                     {
                         "category": "Drums",
@@ -408,7 +408,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Baard Kolstad",
-                "position": 15,
+                "position": 16,
                 "spans": [
                     {
                         "category": "Drums",
@@ -420,7 +420,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Bjørn D. Rønnow",
-                "position": 16,
+                "position": 17,
                 "spans": [
                     {
                         "category": "Drums",

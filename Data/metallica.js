@@ -162,7 +162,7 @@ dataSets.push(JSON.parse(`{
         "elements": [
             {
                 "text": "James Hetfield",
-                "position": 0,
+                "position": 1,
                 "spans": [
                     {
                         "category": "Lead Vocals",
@@ -178,7 +178,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Lars Ulrich",
-                "position": 1,
+                "position": 2,
                 "spans": [
                     {
                         "category": "Drums",
@@ -189,7 +189,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Kirk Hammett",
-                "position": 2,
+                "position": 3,
                 "spans": [
                     {
                         "category": "Lead Guitar",
@@ -200,7 +200,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Jason Newstead",
-                "position": 3,
+                "position": 4,
                 "spans": [
                     {
                         "category": "Bass Guitar",
@@ -212,7 +212,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Dave Mustaine",
-                "position": 4,
+                "position": 5,
                 "spans": [
                     {
                         "category": "Lead Guitar",
@@ -224,7 +224,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Cliff Burton",
-                "position": 5,
+                "position": 6,
                 "spans": [
                     {
                         "category": "Bass Guitar",
@@ -236,7 +236,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Robert Trujillo",
-                "position": 6,
+                "position": 7,
                 "spans": [
                     {
                         "category": "Bass Guitar",
@@ -247,7 +247,7 @@ dataSets.push(JSON.parse(`{
             },
             {
                 "text": "Ron McGovney",
-                "position": 7,
+                "position": 8,
                 "spans": [
                     {
                         "category": "Bass Guitar",
